@@ -10,15 +10,17 @@ MEMORY=256m
 CPUS=0.5
 declare -A PORT=([blue]=3001 [green]=3002)
 
+mkdir -p "$STATE_DIR"
+
 active() { cat "$STATE_DIR/active" 2>/dev/null || echo none; }
 other()  { if [[ "$1" == blue ]]; then echo green; else echo blue; fi; }  # none -> blue
 
 switch_to() {
   local color="$1" backup
-  backup=$(cat "$UPSTREAM_CONF" 2>/dev/null || true)
-  printf 'upstream kanban_app { server 127.0.0.1:%s; }\n' "${PORT[$color]}" > "$UPSTREAM_CONF"
+  backup=$(sudo cat "$UPSTREAM_CONF" 2>/dev/null || true)
+  printf 'upstream kanban_app { server 127.0.0.1:%s; }\n' "${PORT[$color]}" | sudo tee "$UPSTREAM_CONF" >/dev/null
   if ! sudo /usr/sbin/nginx -t || ! sudo /usr/bin/systemctl reload nginx; then
-    printf '%s\n' "$backup" > "$UPSTREAM_CONF"
+    printf '%s\n' "$backup" | sudo tee "$UPSTREAM_CONF" >/dev/null || true
     return 1
   fi
 }
@@ -44,7 +46,7 @@ do_deploy() {
   docker run -d --name "kanban-$new" \
     --restart unless-stopped \
     --memory "$MEMORY" --memory-swap "$MEMORY" --cpus "$CPUS" --pids-limit 100 \
-    --read-only --tmpfs /tmp \
+    --read-only --tmpfs /tmp --tmpfs /run \
     --cap-drop ALL --security-opt no-new-privileges \
     --health-interval 5s --health-start-period 5s \
     -p "127.0.0.1:${PORT[$new]}:8080" \
@@ -78,7 +80,8 @@ do_finalize() {
 do_rollback() {
   local cur prev
   cur=$(active); prev=$(cat "$STATE_DIR/previous" 2>/dev/null || true)
-  if [[ -n "$prev" ]] && docker ps -q -f "name=^kanban-$prev$" | grep -q .; then
+  if [[ -n "$prev" ]] && docker ps -a -q -f "name=^kanban-$prev$" | grep -q .; then
+    docker start "kanban-$prev" >/dev/null 2>&1 || true
     switch_to "$prev"
     echo "$prev" > "$STATE_DIR/active"
     docker rm -f "kanban-$cur" || true
