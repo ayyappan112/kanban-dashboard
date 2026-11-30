@@ -1,0 +1,17 @@
+node_modules
+dist
+build
+.git
+.gitignore
+.env
+.env.*
+*.pem
+*.log
+npm-debug.log*
+Jenkinsfile
+Dockerfile
+.dockerignore
+README.md
+scripts
+.vscode
+.idea
