@@ -11,7 +11,7 @@ pipeline {
   triggers { githubPush() }          // GitHub webhook -> build, no manual click
 
   environment {
-    REGISTRY_USER = 'YOUR_DOCKERHUB_USERNAME'          // not a secret
+    REGISTRY_USER = 'ayyappan112'          // not a secret
     IMAGE_NAME    = "${REGISTRY_USER}/kanban-dashboard"
   }
 
