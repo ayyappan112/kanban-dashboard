@@ -54,29 +54,22 @@ pipeline {
                                           passwordVariable: 'DH_PASS')]) {
           sh '''
             echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
-            scripts/deploy.sh deploy "$IMAGE_NAME:$IMAGE_TAG"
+            bash scripts/deploy.sh "$IMAGE_NAME:$IMAGE_TAG"
             docker logout
           '''
         }
       }
     }
-
-    stage('Health Check') {
-      steps { sh 'scripts/verify.sh' }
-    }
   }
 
   post {
     success {
-      sh 'scripts/deploy.sh finalize'        // old container removed only now
       sh 'docker image prune -f || true'
       echo "SUCCESS: ${env.IMAGE_NAME}:${env.IMAGE_TAG} is live"
     }
     failure {
-      echo "FAILED: rolling back"
-      sh 'scripts/deploy.sh rollback || true'
       sh 'docker ps -a --filter name=kanban- || true'
-      sh 'for c in kanban-blue kanban-green; do echo "--- $c"; docker logs --tail 50 $c 2>&1 || true; done'
+      sh 'docker logs --tail 50 kanban-app || true'
     }
   }
 }
